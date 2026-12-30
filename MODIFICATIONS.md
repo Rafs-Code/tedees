@@ -71,6 +71,16 @@ Same as `TDS_Macro_Night3HardMode/` item 2.
 - **Before:** `TimescaleActive` was set to `true` after the first successful timescale ticket and never set back to `false`. When a later match had no tickets left, the macro still divided the Drop the Beat, Call of Arms, and Support Caravan timings by the multiplier and used the 2x clone retry, while the game ran at 1x.
 - **After:** `activateTimescale()` (called once per match) sets `TimescaleActive := false` first and sets it to `true` only after the ticket is confirmed. When tickets are out, the log also says that 1x timings are used for this match. The match still continues without timescale, as before.
 
+## December 16, 2026
+
+### 9. Redesigned "Unlock Time Scale" popup
+- **Problem:** a TDS update redesigned the timescale popup ("Unlock Time Scale", with a bigger green **Confirm** button, about 161x43 px at 1920x1009, above a **Cancel** button). The old `confirm.png` (130x25) was often not recognized, so the macro logged "can't see the confirm/get more button" and reloaded (closing and reopening Roblox). The last recognized Confirm in the logs was on December 8.
+- **After:**
+  - New images `Resources/timescale_confirm.png` and `Resources/timescale_cancel.png`, cropped from a screenshot of the new popup and resized to 1920-wide screen size. Tested against that screenshot with OpenCV: Confirm 0.99, Cancel 0.98 (old image 0.79).
+  - New `FindTimescalePopup()` polls for up to 4 s, every 0.2 s: Get More (old image), the new Confirm, the old Confirm, and the new Cancel. Before, Get More was checked once after 0.25 s and Confirm for 2 s. The new images are searched over scales 0.7–1.4 so other screen sizes still match.
+  - If only Cancel is recognized at the end of the wait, the macro clicks Cancel and plays the match without timescale (no ticket used) instead of reloading. If nothing is recognized, it still reloads like before.
+- The same change is in `TDS_Macro/` (item 6 there).
+
 ### Checks run
 - AutoHotkey v2 `/validate` passes (installed and bundled `AutoHotkey64.exe`).
 - Upstream `tests/test_source_contracts.py` and `tests/lint_strategies.py` pass, and the DJ/ability checks in `tests/test_reported_runtime_fixes.py` pass.
@@ -147,6 +157,13 @@ All changes are in `TDS_Macro/Main.ahk`. Other files are unchanged from the orig
 - **After:** new list `ResetAfterMapLoadMaps` (currently `["Dead Ahead"]`). On a fresh join to one of these maps, `RunStrategy()` now resets the character (Esc, R, Enter), waits 7.5 s for the respawn, then does the map check, camera alignment, timescale, and Ready as before. Not used on Restart (`IsRestarting`), same as the camera alignment.
 - To use it on another map, add the map name to `ResetAfterMapLoadMaps` near the top of `Main.ahk`.
 - Not tested in-game yet.
+
+## December 16, 2026
+
+### 6. Redesigned "Unlock Time Scale" popup
+- Same change as `SolarRequiem/` item 9: new `timescale_confirm.png` / `timescale_cancel.png` images and `FindTimescalePopup()` (polls Get More, new Confirm, old Confirm and Cancel for up to 4 s; Cancel fallback plays without timescale instead of reloading).
+- Before, 1.3.3 checked Get More and Confirm only once, 0.25 s after opening the popup.
+- Also fixes a 1.3.3 bug: when Confirm was not found it called `SafeReload()` but kept running and still logged "-1 Timescale ticket". It now returns right after the reload.
 
 ---
 

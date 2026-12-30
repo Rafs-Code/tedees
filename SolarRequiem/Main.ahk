@@ -8383,34 +8383,30 @@ activateTimescale() {
 
         Sleep(250)
 
-        res := AdvancedImageSearch("Resources/GetMore.png", Round(w * 0.25), Round(h * 0.45), Round(w * 0.50), Round(h *
-            0.55))
-        if (res.status = "success" && res.score >= 0.67) {
-            Click(res.x, res.y + 55)
+        ; Modified version (Dec 2026): the "Unlock Time Scale" popup was redesigned
+        ; (bigger Confirm button above a Cancel button), so the old confirm.png often
+        ; failed and the macro reloaded. FindTimescalePopup() polls Get More, the new
+        ; Confirm image, the old Confirm image and the new Cancel image together.
+        popup := FindTimescalePopup(w, h, 4000)
+        if (popup.kind = "getmore") {
+            Click(popup.x, popup.y + 55)
             LogToConsole("Failed to activate timescale! You are out of tickets.", true, false)
             LogToConsole("Timescale is not active for this match: ability and clone timings use 1x.")
 
+        } else if (popup.kind = "cancel") {
+            ; Confirm was never recognized, but the popup is open: close it and play
+            ; this match at 1x instead of reloading. No ticket is used.
+            Click(popup.x, popup.y)
+            LogToConsole("Timescale popup found but its Confirm button was not recognized. Closed it with Cancel; playing this match without timescale.", true)
+
+        } else if (popup.kind != "confirm") {
+            LogToConsole("failed to activate timescale. the macro can't see the confirm/get more button... (" popup.score ")",
+                true)
+            SafeReload()
+            return false
+
         } else {
-            confirmClicked := false
-            confirmStart := A_TickCount
-            loop {
-                res := AdvancedImageSearch("Resources/confirm.png", Round(w * 0.25), Round(h * 0.45), Round(w * 0.50),
-                Round(h * 0.55))
-                if (res.status = "success" && res.score >= 0.67) {
-                    Click(res.x, res.y)
-                    confirmClicked := true
-                    break
-                }
-                if (A_TickCount - confirmStart >= 2000)
-                    break
-                Sleep(200)
-            }
-            if (!confirmClicked) {
-                LogToConsole("failed to activate timescale. the macro can't see the confirm/get more button... (" res.score ")",
-                    true)
-                SafeReload()
-                return false
-            }
+            Click(popup.x, popup.y)
 
             timescales := IniRead(StateFile, "State", "Timescale", 0)
             timescales := timescales + 1
@@ -8436,6 +8432,47 @@ activateTimescale() {
         Send("#")
     }
     return true
+}
+
+; Modified version (Dec 2026): looks for the timescale popup after the timescale
+; button was pressed, for up to `timeoutMs`. Returns {kind, x, y, score} where kind is
+; "getmore" (no tickets), "confirm", "cancel" (popup open but Confirm not recognized,
+; only returned at the end of the wait) or "" (nothing found).
+; - Resources/timescale_confirm.png and timescale_cancel.png are the redesigned
+;   popup buttons; they are searched over a wide scale range (0.7-1.4) so other
+;   screen sizes still match. The old confirm.png is kept as a fallback.
+FindTimescalePopup(w, h, timeoutMs := 4000) {
+    rx := Round(w * 0.25), ry := Round(h * 0.45), rw := Round(w * 0.50), rh := Round(h * 0.55)
+    deadline := A_TickCount + timeoutMs
+    cancel := ""
+    bestScore := 0
+    loop {
+        res := AdvancedImageSearch("Resources/GetMore.png", rx, ry, rw, rh)
+        if (res.status = "success" && res.score >= 0.67)
+            return { kind: "getmore", x: res.x, y: res.y, score: res.score }
+        bestScore := Max(bestScore, res.HasProp("score") ? res.score : 0)
+
+        for template in ["Resources/timescale_confirm.png", "Resources/confirm.png"] {
+            if (template = "Resources/confirm.png")
+                res := AdvancedImageSearch(template, rx, ry, rw, rh)
+            else
+                res := AdvancedImageSearch(template, rx, ry, rw, rh, 0.7, 1.4, 0.05)
+            if (res.status = "success" && res.score >= 0.67)
+                return { kind: "confirm", x: res.x, y: res.y, score: res.score }
+            bestScore := Max(bestScore, res.HasProp("score") ? res.score : 0)
+        }
+
+        res := AdvancedImageSearch("Resources/timescale_cancel.png", rx, ry, rw, rh, 0.7, 1.4, 0.05)
+        if (res.status = "success" && res.score >= 0.67)
+            cancel := { kind: "cancel", x: res.x, y: res.y, score: res.score }
+
+        if (A_TickCount >= deadline)
+            break
+        Sleep(200)
+    }
+    if IsObject(cancel)
+        return cancel
+    return { kind: "", x: 0, y: 0, score: bestScore }
 }
 
 AlignCamera(move := true, skipZoom := false, log := true) {

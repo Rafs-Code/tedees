@@ -42,6 +42,7 @@ A short summary (details and dates are in [MODIFICATIONS.md](MODIFICATIONS.md)):
 5. **Night cutscene skip fixed (`SolarRequiem/`).** After the last strategy step the macro keeps watching (up to 15 minutes) and holds every HOLD TO SKIP button until Return To Lobby is clicked. The hold now hovers first and checks that the button actually disappeared, retrying up to 3 times.
 6. **Drop the Beat is no longer blocked by Support Caravan.** This fix is in `TDS_Macro/`. The New Era versions already include the same fix.
 7. **Character reset on Dead Ahead (`TDS_Macro/`).** After the map loads, the macro respawns the character before aligning the camera, so the strategy starts from the spawn point like when it was recorded. Added after a TDS update shifted Dead Ahead placements. More maps can be added to `ResetAfterMapLoadMaps` in `Main.ahk`.
+8. **New timescale popup recognized (both macros).** TDS redesigned the "Unlock Time Scale" popup. The macro now uses new Confirm/Cancel images, looks for the popup for up to 4 seconds, and if it only finds Cancel it closes the popup and plays without timescale instead of reloading.
 
 ## Folder structure
 
